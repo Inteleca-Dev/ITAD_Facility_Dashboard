@@ -1,0 +1,756 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ITAD Facility Health Dashboard</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css">
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+
+<!-- Navbar -->
+<nav class="navbar navbar-dark px-3 py-2">
+  <div class="d-flex align-items-center gap-3">
+    <span class="navbar-brand fw-bold fs-5 mb-0">ITAD Facility Health</span>
+    <span class="badge bg-secondary">intbi-1</span>
+  </div>
+  <div class="d-flex align-items-center gap-3 ms-auto">
+    <small class="text-light opacity-75">Refreshed: <span id="lastRefresh">—</span></small>
+    <div class="form-check form-switch mb-0">
+      <input class="form-check-input" type="checkbox" id="autoRefresh" checked>
+      <label class="form-check-label text-light small" for="autoRefresh">Auto</label>
+    </div>
+    <button class="btn btn-sm btn-outline-light" onclick="refreshAll()">Refresh</button>
+  </div>
+</nav>
+
+<!-- KPI Strip -->
+<div id="kpiStrip" class="kpi-strip px-3 py-2 d-flex gap-2 flex-wrap">
+  <div class="kpi-card" id="kpi-recv-today"><div class="kpi-label">Recv Today</div><div class="kpi-val">—</div></div>
+  <div class="kpi-card" id="kpi-recv-mtd"><div class="kpi-label">Recv MTD</div><div class="kpi-val">—</div></div>
+  <div class="kpi-card" id="kpi-wipes-today"><div class="kpi-label">Wipes Today</div><div class="kpi-val">—</div></div>
+  <div class="kpi-card" id="kpi-wipes-mtd"><div class="kpi-label">Wipes MTD</div><div class="kpi-val">—</div></div>
+  <div class="kpi-card" id="kpi-pass-rate"><div class="kpi-label">Pass Rate MTD</div><div class="kpi-val">—</div></div>
+  <div class="kpi-card" id="kpi-available"><div class="kpi-label">Available Inv</div><div class="kpi-val">—</div></div>
+  <div class="kpi-card" id="kpi-revenue"><div class="kpi-label">Revenue MTD</div><div class="kpi-val">—</div></div>
+  <div class="kpi-card" id="kpi-gm-pct"><div class="kpi-label">GM% MTD</div><div class="kpi-val">—</div></div>
+  <div class="kpi-card" id="kpi-open-rma"><div class="kpi-label">Open RMAs</div><div class="kpi-val">—</div></div>
+  <div class="kpi-card" id="kpi-verified"><div class="kpi-label">Verified MTD</div><div class="kpi-val">—</div></div>
+  <div class="kpi-card" id="kpi-fail-pct"><div class="kpi-label">FAIL Cond%</div><div class="kpi-val">—</div></div>
+</div>
+
+<!-- Tabs -->
+<div class="container-fluid px-3 pt-2">
+  <ul class="nav nav-tabs" id="mainTabs">
+    <li class="nav-item"><a class="nav-link active" href="#" data-tab="inbound">Inbound</a></li>
+    <li class="nav-item"><a class="nav-link" href="#" data-tab="blancco">Blancco</a></li>
+    <li class="nav-item"><a class="nav-link" href="#" data-tab="grading">Grading</a></li>
+    <li class="nav-item"><a class="nav-link" href="#" data-tab="inventory">Inventory</a></li>
+    <li class="nav-item"><a class="nav-link" href="#" data-tab="sales">Sales</a></li>
+    <li class="nav-item"><a class="nav-link" href="#" data-tab="rma">RMA</a></li>
+    <li class="nav-item"><a class="nav-link" href="#" data-tab="compliance">Compliance</a></li>
+  </ul>
+
+  <!-- Tab Content -->
+  <div id="tabContent" class="tab-body pt-3">
+
+    <!-- INBOUND -->
+    <div id="tab-inbound" class="tab-pane active">
+      <div class="row g-3">
+        <div class="col-12 col-xl-8">
+          <div class="chart-card"><div class="chart-title">Units Received Per Day (30d)</div><canvas id="chartRecvTrend"></canvas></div>
+        </div>
+        <div class="col-12 col-xl-4">
+          <div class="chart-card"><div class="chart-title">Condition at Intake (MTD)</div><canvas id="chartRecvCond"></canvas></div>
+        </div>
+        <div class="col-12 col-xl-6">
+          <div class="chart-card"><div class="chart-title">Top Vendors (MTD)</div><canvas id="chartRecvVendor"></canvas></div>
+        </div>
+        <div class="col-12 col-xl-6">
+          <div class="chart-card"><div class="chart-title">By Warehouse (MTD)</div><canvas id="chartRecvWH"></canvas></div>
+        </div>
+        <div class="col-12">
+          <div class="chart-card">
+            <div class="chart-title">POs Received This Month</div>
+            <div class="table-responsive">
+              <table class="table table-sm table-striped mb-0" id="tblPO">
+                <thead><tr><th>PO</th><th>Vendor</th><th>Units</th><th>First Recv</th><th>Last Recv</th><th>Cost Basis</th></tr></thead>
+                <tbody></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- BLANCCO -->
+    <div id="tab-blancco" class="tab-pane d-none">
+      <div class="row g-3 mb-3">
+        <div class="col-auto"><div class="kpi-card" id="bkpi-total"><div class="kpi-label">Total MTD</div><div class="kpi-val">—</div></div></div>
+        <div class="col-auto"><div class="kpi-card" id="bkpi-pass"><div class="kpi-label">Passed</div><div class="kpi-val">—</div></div></div>
+        <div class="col-auto"><div class="kpi-card" id="bkpi-fail"><div class="kpi-label">Failed</div><div class="kpi-val">—</div></div></div>
+        <div class="col-auto"><div class="kpi-card" id="bkpi-rate"><div class="kpi-label">Pass Rate</div><div class="kpi-val">—</div></div></div>
+        <div class="col-auto"><div class="kpi-card" id="bkpi-mins"><div class="kpi-label">Avg Duration</div><div class="kpi-val">—</div></div></div>
+        <div class="col-auto"><div class="kpi-card" id="bkpi-avghrs"><div class="kpi-label">Avg POH</div><div class="kpi-val">—</div></div></div>
+        <div class="col-auto"><div class="kpi-card" id="bkpi-over30k"><div class="kpi-label">&gt;30k hrs</div><div class="kpi-val">—</div></div></div>
+      </div>
+      <div class="row g-3">
+        <div class="col-12 col-xl-8">
+          <div class="chart-card"><div class="chart-title">Pass / Fail / Not Erased Per Day (30d)</div><canvas id="chartBlanccoTrend"></canvas></div>
+        </div>
+        <div class="col-12 col-xl-4">
+          <div class="chart-card"><div class="chart-title">By Chassis Type</div><canvas id="chartChassis"></canvas></div>
+        </div>
+        <div class="col-12 col-xl-6">
+          <div class="chart-card"><div class="chart-title">By Interface Type — Pass Rate (MTD)</div><canvas id="chartInterface"></canvas></div>
+        </div>
+        <div class="col-12 col-xl-6">
+          <div class="chart-card">
+            <div class="chart-title">Top Failing Models (MTD)</div>
+            <div class="table-responsive">
+              <table class="table table-sm table-striped mb-0" id="tblFailModels">
+                <thead><tr><th>Model</th><th>Vendor</th><th>Fails</th><th>Unique Drives</th></tr></thead>
+                <tbody></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- GRADING -->
+    <div id="tab-grading" class="tab-pane d-none">
+      <div class="row g-3">
+        <div class="col-12 col-xl-4">
+          <div class="chart-card"><div class="chart-title">Defects by Category</div><canvas id="chartDefectCat"></canvas></div>
+        </div>
+        <div class="col-12 col-xl-4">
+          <div class="chart-card"><div class="chart-title">Available Condition Distribution</div><canvas id="chartCondDist"></canvas></div>
+        </div>
+        <div class="col-12 col-xl-4">
+          <div class="chart-card"><div class="chart-title">Defects Logged Per Day (30d)</div><canvas id="chartDefectTrend"></canvas></div>
+        </div>
+        <div class="col-12 col-xl-6">
+          <div class="chart-card"><div class="chart-title">Top 15 Defects</div><canvas id="chartTopDefects"></canvas></div>
+        </div>
+        <div class="col-12 col-xl-6">
+          <div class="chart-card"><div class="chart-title">Defects by Manufacturer</div><canvas id="chartDefectMfgr"></canvas></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- INVENTORY -->
+    <div id="tab-inventory" class="tab-pane d-none">
+      <div class="row g-3 mb-3" id="invSummaryRow"></div>
+      <div class="row g-3">
+        <div class="col-12 col-xl-4">
+          <div class="chart-card"><div class="chart-title">Units by Condition</div><canvas id="chartInvCond"></canvas></div>
+        </div>
+        <div class="col-12 col-xl-8">
+          <div class="chart-card"><div class="chart-title">Top 15 Manufacturers</div><canvas id="chartInvMfgr"></canvas></div>
+        </div>
+        <div class="col-12 col-xl-6">
+          <div class="chart-card"><div class="chart-title">Aging Buckets (units + cost)</div><canvas id="chartAging"></canvas></div>
+        </div>
+        <div class="col-12 col-xl-6">
+          <div class="chart-card"><div class="chart-title">Units by Purchase Rep</div><canvas id="chartInvRep"></canvas></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- SALES -->
+    <div id="tab-sales" class="tab-pane d-none">
+      <div class="row g-3">
+        <div class="col-12 col-xl-8">
+          <div class="chart-card"><div class="chart-title">Daily Revenue & Margin (30d)</div><canvas id="chartSalesTrend"></canvas></div>
+        </div>
+        <div class="col-12 col-xl-4">
+          <div class="chart-card">
+            <div class="chart-title">MTD / QTD / YTD Summary</div>
+            <table class="table table-sm table-striped mb-0" id="tblSalesSummary">
+              <thead><tr><th>Period</th><th>Units</th><th>Revenue</th><th>GM</th><th>GM%</th></tr></thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+        <div class="col-12 col-xl-6">
+          <div class="chart-card"><div class="chart-title">Revenue by SO Rep (MTD)</div><canvas id="chartSalesRep"></canvas></div>
+        </div>
+        <div class="col-12 col-xl-6">
+          <div class="chart-card"><div class="chart-title">Revenue by Manufacturer (MTD)</div><canvas id="chartSalesMfgr"></canvas></div>
+        </div>
+        <div class="col-12 col-xl-6">
+          <div class="chart-card">
+            <div class="chart-title">Performance by Condition (MTD)</div>
+            <table class="table table-sm table-striped mb-0" id="tblSalesCond">
+              <thead><tr><th>Condition</th><th>Units</th><th>Revenue</th><th>GM</th><th>Avg DIS</th></tr></thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+        <div class="col-12 col-xl-6">
+          <div class="chart-card"><div class="chart-title">Pipeline Throughput: Received vs Sold (30d)</div><canvas id="chartPipeline"></canvas></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- RMA -->
+    <div id="tab-rma" class="tab-pane d-none">
+      <div class="row g-3 mb-3">
+        <div class="col-auto"><div class="kpi-card" id="rkpi-open"><div class="kpi-label">Open</div><div class="kpi-val">—</div></div></div>
+        <div class="col-auto"><div class="kpi-card" id="rkpi-closed"><div class="kpi-label">Closed MTD</div><div class="kpi-val">—</div></div></div>
+        <div class="col-auto"><div class="kpi-card" id="rkpi-value"><div class="kpi-label">Open Value</div><div class="kpi-val">—</div></div></div>
+        <div class="col-auto"><div class="kpi-card" id="rkpi-cycle"><div class="kpi-label">Avg Cycle Days</div><div class="kpi-val">—</div></div></div>
+      </div>
+      <div class="row g-3">
+        <div class="col-12 col-xl-6">
+          <div class="chart-card"><div class="chart-title">RMAs by Reason Code (Open vs Closed)</div><canvas id="chartRmaReason"></canvas></div>
+        </div>
+        <div class="col-12 col-xl-6">
+          <div class="chart-card"><div class="chart-title">Monthly Volume (6 months)</div><canvas id="chartRmaTrend"></canvas></div>
+        </div>
+        <div class="col-12">
+          <div class="chart-card">
+            <div class="chart-title">Open RMAs</div>
+            <div class="table-responsive">
+              <table class="table table-sm table-striped mb-0" id="tblRmaOpen">
+                <thead><tr><th>Return ID</th><th>SO</th><th>Customer</th><th>Rep</th><th>Status</th><th>Amount</th><th>Reason</th><th>Opened</th><th>Days Open</th></tr></thead>
+                <tbody></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- COMPLIANCE -->
+    <div id="tab-compliance" class="tab-pane d-none">
+      <div class="row g-3 mb-3">
+        <div class="col-auto"><div class="kpi-card" id="ckpi-verified"><div class="kpi-label">Verified MTD</div><div class="kpi-val">—</div></div></div>
+        <div class="col-auto"><div class="kpi-card" id="ckpi-pending"><div class="kpi-label">Pending</div><div class="kpi-val">—</div></div></div>
+        <div class="col-auto"><div class="kpi-card" id="ckpi-failed"><div class="kpi-label">Failed</div><div class="kpi-val">—</div></div></div>
+        <div class="col-auto"><div class="kpi-card" id="ckpi-rate"><div class="kpi-label">Verify Rate</div><div class="kpi-val">—</div></div></div>
+      </div>
+      <div class="row g-3">
+        <div class="col-12 col-xl-4">
+          <div class="chart-card"><div class="chart-title">Status Breakdown (MTD)</div><canvas id="chartCompStatus"></canvas></div>
+        </div>
+        <div class="col-12 col-xl-8">
+          <div class="chart-card"><div class="chart-title">Verifications Per Day (30d)</div><canvas id="chartCompTrend"></canvas></div>
+        </div>
+        <div class="col-12 col-xl-6">
+          <div class="chart-card"><div class="chart-title">By Compliance Standard (MTD)</div><canvas id="chartCompStd"></canvas></div>
+        </div>
+        <div class="col-12 col-xl-6">
+          <div class="chart-card"><div class="chart-title">By Item Source × Status (MTD)</div><canvas id="chartCompSource"></canvas></div>
+        </div>
+      </div>
+    </div>
+
+  </div><!-- /tabContent -->
+</div><!-- /container -->
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.2/dist/chart.umd.min.js"></script>
+<script>
+// ── State ──────────────────────────────────────────────────────────────────
+const loaded = {};
+const charts = {};
+let activeTab = 'inbound';
+let refreshTimer = null;
+const REFRESH_MS = 5 * 60 * 1000;
+
+// ── Colours ────────────────────────────────────────────────────────────────
+const GREEN = '#8DC63F', NAVY = '#1B2A4A', AMBER = '#FFC107', RED = '#DC3545';
+const PALETTE = ['#8DC63F','#1B2A4A','#3498DB','#E67E22','#9B59B6',
+                 '#1ABC9C','#E74C3C','#F39C12','#2ECC71','#34495E',
+                 '#D35400','#16A085','#8E44AD','#2980B9','#27AE60'];
+
+function chartColors(n){ return PALETTE.slice(0,n); }
+
+// ── Utilities ─────────────────────────────────────────────────────────────
+function fmt$( v ){ return v==null?'—':'$'+Number(v).toLocaleString('en-US',{minimumFractionDigits:0,maximumFractionDigits:0}); }
+function fmtN( v ){ return v==null?'—':Number(v).toLocaleString(); }
+function fmtPct(v){ return v==null?'—':v.toFixed(1)+'%'; }
+
+function destroyChart(id){
+  if(charts[id]){ charts[id].destroy(); delete charts[id]; }
+}
+
+function makeChart(id, cfg){
+  destroyChart(id);
+  const ctx = document.getElementById(id);
+  if(!ctx) return;
+  charts[id] = new Chart(ctx, cfg);
+}
+
+function setKpi(id, val, alertLow, alertHigh){
+  const el = document.getElementById(id);
+  if(!el) return;
+  el.querySelector('.kpi-val').textContent = val;
+  el.classList.remove('kpi-amber','kpi-red','kpi-green');
+  // numeric check for coloring
+  const num = parseFloat(String(val).replace(/[^0-9.\-]/g,''));
+  if(!isNaN(num)){
+    if(alertHigh!==undefined && num >= alertHigh) el.classList.add('kpi-red');
+    else if(alertLow!==undefined && num <= alertLow) el.classList.add('kpi-amber');
+  }
+}
+
+// ── Overview KPIs ──────────────────────────────────────────────────────────
+async function loadOverview(){
+  const d = await fetch('/api/overview').then(r=>r.json());
+  setKpi('kpi-recv-today', fmtN(d.received_today));
+  setKpi('kpi-recv-mtd',   fmtN(d.received_mtd));
+  setKpi('kpi-wipes-today',fmtN(d.wipes_today));
+  setKpi('kpi-wipes-mtd',  fmtN(d.wipes_mtd));
+  // pass rate: amber <90, red <80
+  const prEl = document.getElementById('kpi-pass-rate');
+  prEl.querySelector('.kpi-val').textContent = fmtPct(d.wipe_pass_rate);
+  prEl.classList.remove('kpi-amber','kpi-red','kpi-green');
+  if(d.wipe_pass_rate!=null){
+    if(d.wipe_pass_rate < 80) prEl.classList.add('kpi-red');
+    else if(d.wipe_pass_rate < 90) prEl.classList.add('kpi-amber');
+    else prEl.classList.add('kpi-green');
+  }
+  setKpi('kpi-available', fmtN(d.available_inventory));
+  setKpi('kpi-revenue',   fmt$(d.revenue_mtd));
+  // gm pct: amber <15
+  const gmEl = document.getElementById('kpi-gm-pct');
+  gmEl.querySelector('.kpi-val').textContent = fmtPct(d.gm_pct);
+  gmEl.classList.remove('kpi-amber','kpi-red','kpi-green');
+  if(d.gm_pct!=null){ if(d.gm_pct<15) gmEl.classList.add('kpi-amber'); else gmEl.classList.add('kpi-green'); }
+  // open rmas: amber >20, red >50
+  const rmaEl = document.getElementById('kpi-open-rma');
+  rmaEl.querySelector('.kpi-val').textContent = fmtN(d.open_rmas);
+  rmaEl.classList.remove('kpi-amber','kpi-red');
+  if(d.open_rmas>50) rmaEl.classList.add('kpi-red');
+  else if(d.open_rmas>20) rmaEl.classList.add('kpi-amber');
+  setKpi('kpi-verified', fmtN(d.verified_mtd));
+  // fail pct: amber >20
+  const fpEl = document.getElementById('kpi-fail-pct');
+  fpEl.querySelector('.kpi-val').textContent = fmtPct(d.fail_condition_pct);
+  fpEl.classList.remove('kpi-amber','kpi-red');
+  if(d.fail_condition_pct!=null && d.fail_condition_pct>20) fpEl.classList.add('kpi-amber');
+  document.getElementById('lastRefresh').textContent = new Date().toLocaleTimeString();
+}
+
+// ── Inbound ────────────────────────────────────────────────────────────────
+async function loadInbound(){
+  const d = await fetch('/api/receiving').then(r=>r.json());
+
+  makeChart('chartRecvTrend',{
+    type:'line',
+    data:{
+      labels: d.trend.map(r=>r.day),
+      datasets:[{label:'Units Received', data:d.trend.map(r=>r.units),
+        borderColor:GREEN, backgroundColor:GREEN+'33', fill:true, tension:0.3}]
+    },
+    options:lineOpts('Units')
+  });
+
+  makeChart('chartRecvCond',{
+    type:'doughnut',
+    data:{ labels:d.by_condition.map(r=>r.Condition_Code),
+           datasets:[{data:d.by_condition.map(r=>r.units), backgroundColor:chartColors(d.by_condition.length)}]},
+    options:doughnutOpts()
+  });
+
+  makeChart('chartRecvVendor',{
+    type:'bar',
+    data:{ labels:d.by_vendor.map(r=>r.Vendor),
+           datasets:[{label:'Units', data:d.by_vendor.map(r=>r.units), backgroundColor:GREEN}]},
+    options:hbarOpts()
+  });
+
+  makeChart('chartRecvWH',{
+    type:'bar',
+    data:{ labels:d.by_warehouse.map(r=>r.Warehouse),
+           datasets:[{label:'Units', data:d.by_warehouse.map(r=>r.units), backgroundColor:NAVY}]},
+    options:barOpts('Units')
+  });
+
+  const tbody = document.querySelector('#tblPO tbody');
+  tbody.innerHTML = d.by_po.map(r=>`<tr>
+    <td>${r.PO_ID}</td><td>${r.Vendor||''}</td><td>${fmtN(r.units)}</td>
+    <td>${r.first_recv||''}</td><td>${r.last_recv||''}</td><td>${fmt$(r.total_cost)}</td>
+  </tr>`).join('');
+}
+
+// ── Blancco ────────────────────────────────────────────────────────────────
+async function loadBlancco(){
+  const d = await fetch('/api/blancco').then(r=>r.json());
+  const s = d.summary;
+  const total = s.total||0, passed = s.passed||0;
+  const rate = total ? (passed/total*100).toFixed(1) : null;
+
+  document.getElementById('bkpi-total').querySelector('.kpi-val').textContent = fmtN(total);
+  document.getElementById('bkpi-pass').querySelector('.kpi-val').textContent  = fmtN(passed);
+  document.getElementById('bkpi-fail').querySelector('.kpi-val').textContent  = fmtN(s.failed);
+  const rateEl = document.getElementById('bkpi-rate');
+  rateEl.querySelector('.kpi-val').textContent = fmtPct(rate ? parseFloat(rate) : null);
+  rateEl.classList.remove('kpi-red','kpi-amber','kpi-green');
+  if(rate!=null){ if(rate<80) rateEl.classList.add('kpi-red'); else if(rate<90) rateEl.classList.add('kpi-amber'); else rateEl.classList.add('kpi-green'); }
+  const mins = s.avg_minutes ? (s.avg_minutes/60).toFixed(1)+'h' : '—';
+  document.getElementById('bkpi-mins').querySelector('.kpi-val').textContent = mins;
+  document.getElementById('bkpi-avghrs').querySelector('.kpi-val').textContent = fmtN(d.drive_health.avg_hours);
+  document.getElementById('bkpi-over30k').querySelector('.kpi-val').textContent = fmtN(d.drive_health.over_30k);
+
+  makeChart('chartBlanccoTrend',{
+    type:'bar',
+    data:{
+      labels: d.trend.map(r=>r.day),
+      datasets:[
+        {label:'Passed',     data:d.trend.map(r=>r.passed),    backgroundColor:GREEN},
+        {label:'Failed',     data:d.trend.map(r=>r.failed),    backgroundColor:RED},
+        {label:'Not Erased', data:d.trend.map(r=>r.not_erased),backgroundColor:AMBER},
+      ]
+    },
+    options:{...barOpts('Drives'), plugins:{legend:{display:true}}, scales:{x:{stacked:true},y:{stacked:true}}}
+  });
+
+  makeChart('chartChassis',{
+    type:'doughnut',
+    data:{ labels:d.by_chassis.map(r=>r.ChassisType),
+           datasets:[{data:d.by_chassis.map(r=>r.units), backgroundColor:chartColors(d.by_chassis.length)}]},
+    options:doughnutOpts()
+  });
+
+  makeChart('chartInterface',{
+    type:'bar',
+    data:{
+      labels: d.by_interface.map(r=>r.InterfaceType),
+      datasets:[
+        {label:'Total',  data:d.by_interface.map(r=>r.total),  backgroundColor:NAVY+'88'},
+        {label:'Passed', data:d.by_interface.map(r=>r.passed), backgroundColor:GREEN},
+      ]
+    },
+    options:{...hbarOpts(), plugins:{legend:{display:true}}}
+  });
+
+  const tbody = document.querySelector('#tblFailModels tbody');
+  tbody.innerHTML = d.top_fails.map(r=>`<tr>
+    <td>${r.Model||''}</td><td>${r.Vendor||''}</td>
+    <td class="text-danger fw-bold">${fmtN(r.total_fails)}</td><td>${fmtN(r.unique_drives)}</td>
+  </tr>`).join('');
+}
+
+// ── Grading ────────────────────────────────────────────────────────────────
+async function loadGrading(){
+  const d = await fetch('/api/grading').then(r=>r.json());
+
+  makeChart('chartDefectCat',{
+    type:'doughnut',
+    data:{ labels:d.by_category.map(r=>r.CategoryName),
+           datasets:[{data:d.by_category.map(r=>r.defect_count), backgroundColor:chartColors(d.by_category.length)}]},
+    options:doughnutOpts()
+  });
+
+  makeChart('chartCondDist',{
+    type:'doughnut',
+    data:{ labels:d.cond_dist.map(r=>r.Condition_Code),
+           datasets:[{data:d.cond_dist.map(r=>r.units), backgroundColor:chartColors(d.cond_dist.length)}]},
+    options:doughnutOpts()
+  });
+
+  makeChart('chartDefectTrend',{
+    type:'line',
+    data:{ labels:d.trend.map(r=>r.day),
+           datasets:[{label:'Defects', data:d.trend.map(r=>r.defects), borderColor:RED, backgroundColor:RED+'33', fill:true, tension:0.3}]},
+    options:lineOpts('Defects')
+  });
+
+  makeChart('chartTopDefects',{
+    type:'bar',
+    data:{ labels:d.top_defects.map(r=>r.DefectName),
+           datasets:[{label:'Count', data:d.top_defects.map(r=>r.cnt), backgroundColor:PALETTE}]},
+    options:{...hbarOpts(), indexAxis:'y'}
+  });
+
+  makeChart('chartDefectMfgr',{
+    type:'bar',
+    data:{ labels:d.by_mfgr.map(r=>r.Manufacturer),
+           datasets:[{label:'Defects', data:d.by_mfgr.map(r=>r.defect_count), backgroundColor:NAVY}]},
+    options:{...hbarOpts(), indexAxis:'y'}
+  });
+}
+
+// ── Inventory ──────────────────────────────────────────────────────────────
+async function loadInventory(){
+  const d = await fetch('/api/inventory').then(r=>r.json());
+  const s = d.summary;
+
+  document.getElementById('invSummaryRow').innerHTML = `
+    <div class="col-auto"><div class="kpi-card"><div class="kpi-label">Available</div><div class="kpi-val">${fmtN(s.available)}</div></div></div>
+    <div class="col-auto"><div class="kpi-card"><div class="kpi-label">Reserved</div><div class="kpi-val">${fmtN(s.reserved)}</div></div></div>
+    <div class="col-auto"><div class="kpi-card"><div class="kpi-label">Total Cost Basis</div><div class="kpi-val">${fmt$(s.total_cost)}</div></div></div>
+    <div class="col-auto"><div class="kpi-card"><div class="kpi-label">Avg Age (days)</div><div class="kpi-val">${fmtN(s.avg_age_days)}</div></div></div>
+  `;
+
+  makeChart('chartInvCond',{
+    type:'doughnut',
+    data:{ labels:d.by_condition.map(r=>r.Condition_Code),
+           datasets:[{data:d.by_condition.map(r=>r.units), backgroundColor:chartColors(d.by_condition.length)}]},
+    options:doughnutOpts()
+  });
+
+  makeChart('chartInvMfgr',{
+    type:'bar',
+    data:{ labels:d.by_mfgr.map(r=>r.Mfgr),
+           datasets:[{label:'Units', data:d.by_mfgr.map(r=>r.units), backgroundColor:GREEN}]},
+    options:{...hbarOpts(), indexAxis:'y'}
+  });
+
+  makeChart('chartAging',{
+    type:'bar',
+    data:{
+      labels: d.aging.map(r=>r.bucket),
+      datasets:[
+        {label:'Units',      data:d.aging.map(r=>r.units),      backgroundColor:GREEN,     yAxisID:'y'},
+        {label:'Cost ($)',   data:d.aging.map(r=>r.cost_basis),  backgroundColor:NAVY+'88', yAxisID:'y2'},
+      ]
+    },
+    options:{
+      plugins:{legend:{display:true}},
+      scales:{
+        y:{beginAtZero:true, position:'left', title:{display:true,text:'Units'}},
+        y2:{beginAtZero:true, position:'right', grid:{drawOnChartArea:false},
+            title:{display:true,text:'Cost ($)'},
+            ticks:{callback:v=>'$'+Number(v).toLocaleString()}}
+      }
+    }
+  });
+
+  makeChart('chartInvRep',{
+    type:'bar',
+    data:{ labels:d.by_rep.map(r=>r.Rep),
+           datasets:[{label:'Units', data:d.by_rep.map(r=>r.units), backgroundColor:PALETTE}]},
+    options:{...hbarOpts(), indexAxis:'y'}
+  });
+}
+
+// ── Sales ──────────────────────────────────────────────────────────────────
+async function loadSales(){
+  const d = await fetch('/api/sales').then(r=>r.json());
+
+  makeChart('chartSalesTrend',{
+    type:'bar',
+    data:{
+      labels: d.trend.map(r=>r.day),
+      datasets:[
+        {label:'Revenue',      type:'bar',  data:d.trend.map(r=>r.revenue),      backgroundColor:GREEN+'88', yAxisID:'y'},
+        {label:'Gross Margin', type:'line', data:d.trend.map(r=>r.gross_margin), borderColor:NAVY, backgroundColor:'transparent', tension:0.3, yAxisID:'y2'},
+      ]
+    },
+    options:{
+      plugins:{legend:{display:true}},
+      scales:{
+        y:{beginAtZero:true, position:'left', ticks:{callback:v=>'$'+Number(v).toLocaleString()}},
+        y2:{beginAtZero:true, position:'right', grid:{drawOnChartArea:false}, ticks:{callback:v=>'$'+Number(v).toLocaleString()}}
+      }
+    }
+  });
+
+  const tbody1 = document.querySelector('#tblSalesSummary tbody');
+  tbody1.innerHTML = d.summaries.map(r=>`<tr>
+    <td class="fw-bold">${r.period}</td><td>${fmtN(r.units)}</td>
+    <td>${fmt$(r.revenue)}</td><td>${fmt$(r.gross_margin)}</td><td>${fmtPct(r.gm_pct)}</td>
+  </tr>`).join('');
+
+  makeChart('chartSalesRep',{
+    type:'bar',
+    data:{ labels:d.by_rep.map(r=>r.SO_Rep),
+           datasets:[{label:'Revenue', data:d.by_rep.map(r=>r.revenue), backgroundColor:PALETTE}]},
+    options:{...hbarOpts(true), indexAxis:'y'}
+  });
+
+  makeChart('chartSalesMfgr',{
+    type:'bar',
+    data:{ labels:d.by_mfgr.map(r=>r.Mfgr),
+           datasets:[{label:'Revenue', data:d.by_mfgr.map(r=>r.revenue), backgroundColor:NAVY}]},
+    options:{...hbarOpts(true), indexAxis:'y'}
+  });
+
+  const tbody2 = document.querySelector('#tblSalesCond tbody');
+  tbody2.innerHTML = d.by_condition.map(r=>`<tr>
+    <td>${r.Condition_Code||''}</td><td>${fmtN(r.units)}</td>
+    <td>${fmt$(r.revenue)}</td><td>${fmt$(r.gross_margin)}</td><td>${r.avg_dis!=null?r.avg_dis+'d':'—'}</td>
+  </tr>`).join('');
+
+  makeChart('chartPipeline',{
+    type:'line',
+    data:{
+      labels: d.pipeline.map(r=>r.day),
+      datasets:[
+        {label:'Received', data:d.pipeline.map(r=>r.received), borderColor:GREEN, tension:0.3, fill:false},
+        {label:'Sold',     data:d.pipeline.map(r=>r.sold),     borderColor:NAVY,  tension:0.3, fill:false},
+      ]
+    },
+    options:{...lineOpts('Units'), plugins:{legend:{display:true}}}
+  });
+}
+
+// ── RMA ────────────────────────────────────────────────────────────────────
+async function loadRma(){
+  const d = await fetch('/api/rma').then(r=>r.json());
+  const s = d.summary;
+  document.getElementById('rkpi-open').querySelector('.kpi-val').textContent   = fmtN(s.open_count);
+  document.getElementById('rkpi-closed').querySelector('.kpi-val').textContent = fmtN(s.closed_mtd);
+  document.getElementById('rkpi-value').querySelector('.kpi-val').textContent  = fmt$(s.open_value);
+  document.getElementById('rkpi-cycle').querySelector('.kpi-val').textContent  = s.avg_cycle_days!=null ? s.avg_cycle_days+'d' : '—';
+
+  const reasons = d.by_reason;
+  makeChart('chartRmaReason',{
+    type:'bar',
+    data:{
+      labels: reasons.map(r=>r.reasoncode),
+      datasets:[
+        {label:'Open',   data:reasons.map(r=>r.open_cnt),   backgroundColor:RED},
+        {label:'Closed', data:reasons.map(r=>r.closed_cnt), backgroundColor:GREEN},
+      ]
+    },
+    options:{...hbarOpts(), indexAxis:'y', plugins:{legend:{display:true}}, scales:{x:{stacked:true},y:{stacked:true}}}
+  });
+
+  makeChart('chartRmaTrend',{
+    type:'bar',
+    data:{ labels:d.trend.map(r=>r.month),
+           datasets:[{label:'RMAs', data:d.trend.map(r=>r.rma_count), backgroundColor:NAVY}]},
+    options:barOpts('Count')
+  });
+
+  const tbody = document.querySelector('#tblRmaOpen tbody');
+  tbody.innerHTML = d.open_list.map(r=>`<tr>
+    <td>${r.returnid}</td><td>${r.soid||''}</td><td>${r.cvcode||''}</td>
+    <td>${r.sorep||''}</td><td>${r.status||''}</td><td>${fmt$(r.amount)}</td>
+    <td>${r.reasoncode||''}</td><td>${r.openeddate||''}</td>
+    <td class="${(r.days_open||0)>30?'text-danger fw-bold':''}">${r.days_open!=null?r.days_open+'d':'—'}</td>
+  </tr>`).join('');
+}
+
+// ── Compliance ─────────────────────────────────────────────────────────────
+async function loadCompliance(){
+  const d = await fetch('/api/compliance').then(r=>r.json());
+  const s = d.summary;
+  document.getElementById('ckpi-verified').querySelector('.kpi-val').textContent = fmtN(s.verified);
+  document.getElementById('ckpi-pending').querySelector('.kpi-val').textContent  = fmtN(s.pending);
+  document.getElementById('ckpi-failed').querySelector('.kpi-val').textContent   = fmtN(s.failed);
+  document.getElementById('ckpi-rate').querySelector('.kpi-val').textContent     = fmtPct(s.verify_rate);
+
+  makeChart('chartCompStatus',{
+    type:'doughnut',
+    data:{ labels:['Verified','Pending','Failed'],
+           datasets:[{data:[s.verified,s.pending,s.failed], backgroundColor:[GREEN,AMBER,RED]}]},
+    options:doughnutOpts()
+  });
+
+  makeChart('chartCompTrend',{
+    type:'line',
+    data:{
+      labels: d.trend.map(r=>r.day),
+      datasets:[
+        {label:'Total',    data:d.trend.map(r=>r.total),    borderColor:NAVY, fill:false, tension:0.3},
+        {label:'Verified', data:d.trend.map(r=>r.verified), borderColor:GREEN, fill:false, tension:0.3},
+      ]
+    },
+    options:{...lineOpts('Count'), plugins:{legend:{display:true}}}
+  });
+
+  makeChart('chartCompStd',{
+    type:'bar',
+    data:{ labels:d.by_standard.map(r=>r.standard),
+           datasets:[{label:'Count', data:d.by_standard.map(r=>r.cnt), backgroundColor:PALETTE}]},
+    options:{...hbarOpts(), indexAxis:'y'}
+  });
+
+  // Stacked bar by source × status
+  const sources = [...new Set(d.by_source.map(r=>r.Item_Source))];
+  const statuses = [...new Set(d.by_source.map(r=>r.Verification_Status))];
+  const statusColors = {VERIFIED:GREEN, PENDING:AMBER, FAILED:RED};
+  const datasets = statuses.map(st=>({
+    label: st,
+    data: sources.map(src=>{
+      const row = d.by_source.find(r=>r.Item_Source===src && r.Verification_Status===st);
+      return row ? row.cnt : 0;
+    }),
+    backgroundColor: statusColors[st] || NAVY
+  }));
+  makeChart('chartCompSource',{
+    type:'bar',
+    data:{ labels:sources, datasets },
+    options:{...barOpts('Count'), plugins:{legend:{display:true}}, scales:{x:{stacked:true},y:{stacked:true}}}
+  });
+}
+
+// ── Chart option helpers ───────────────────────────────────────────────────
+function lineOpts(yLabel){
+  return { plugins:{legend:{display:false}}, scales:{y:{beginAtZero:true, title:{display:true,text:yLabel}}, x:{ticks:{maxRotation:45}}} };
+}
+function barOpts(yLabel){
+  return { plugins:{legend:{display:false}}, scales:{y:{beginAtZero:true, title:{display:true,text:yLabel}}} };
+}
+function hbarOpts(isMoney=false){
+  return {
+    indexAxis:'x',
+    plugins:{legend:{display:false}},
+    scales:{
+      x:{beginAtZero:true},
+      y:{ticks:{font:{size:11}}}
+    },
+    ...(isMoney ? {scales:{x:{beginAtZero:true, ticks:{callback:v=>'$'+Number(v).toLocaleString()}}}} : {})
+  };
+}
+function doughnutOpts(){
+  return { plugins:{legend:{display:true, position:'right'}} };
+}
+
+// ── Tab routing ────────────────────────────────────────────────────────────
+const loaders = {
+  inbound:    loadInbound,
+  blancco:    loadBlancco,
+  grading:    loadGrading,
+  inventory:  loadInventory,
+  sales:      loadSales,
+  rma:        loadRma,
+  compliance: loadCompliance,
+};
+
+function showTab(tab){
+  document.querySelectorAll('.tab-pane').forEach(el=>el.classList.add('d-none'));
+  document.querySelectorAll('.nav-link').forEach(el=>el.classList.remove('active'));
+  document.getElementById('tab-'+tab).classList.remove('d-none');
+  document.querySelector(`[data-tab="${tab}"]`).classList.add('active');
+  activeTab = tab;
+  if(!loaded[tab]){
+    loaded[tab] = true;
+    loaders[tab]();
+  }
+}
+
+document.querySelectorAll('[data-tab]').forEach(a=>{
+  a.addEventListener('click', e=>{ e.preventDefault(); showTab(a.dataset.tab); });
+});
+
+// ── Auto-refresh ───────────────────────────────────────────────────────────
+function scheduleRefresh(){
+  clearTimeout(refreshTimer);
+  if(document.getElementById('autoRefresh').checked){
+    refreshTimer = setTimeout(refreshAll, REFRESH_MS);
+  }
+}
+
+function refreshAll(){
+  loadOverview();
+  if(loaded[activeTab]) loaders[activeTab]();
+  scheduleRefresh();
+}
+
+document.getElementById('autoRefresh').addEventListener('change', scheduleRefresh);
+
+// ── Boot ───────────────────────────────────────────────────────────────────
+loadOverview();
+showTab('inbound');
+scheduleRefresh();
+</script>
+</body>
+</html>
