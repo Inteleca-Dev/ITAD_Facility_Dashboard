@@ -69,7 +69,8 @@ def get_overview():
         cur.execute("""
             SELECT SUM(Unit_Price), SUM(Gross_Margin), COUNT(*),
                    SUM(Gross_Margin)*100.0/NULLIF(SUM(Unit_Price),0)
-            FROM inteleca_virtual_sales_log.dbo.Inteleca_virtual_sales_history
+            -- 2026-06-25: repointed onto deduped IQ-direct shim (legacy table retiring). See memory project_sales_shim_history_gap.
+            FROM Intelebase.dbo.vw_sales_history_legacy
             WHERE Date_Invoiced >= ?
         """, mtd_start)
         rev_mtd, gm_mtd, units_sold_mtd, gm_pct = cursor_row(cur)
@@ -447,7 +448,7 @@ def get_sales():
                    SUM(Unit_Price) as revenue,
                    SUM(Gross_Margin) as gross_margin,
                    COUNT(*) as units
-            FROM inteleca_virtual_sales_log.dbo.Inteleca_virtual_sales_history
+            FROM Intelebase.dbo.vw_sales_history_legacy
             WHERE Date_Invoiced >= ?
             GROUP BY CAST(CAST(Date_Invoiced AS date) AS varchar(10))
             ORDER BY day
@@ -465,7 +466,7 @@ def get_sales():
                        SUM(Unit_Price) as revenue,
                        SUM(Gross_Margin) as gross_margin,
                        SUM(Gross_Margin)*100.0/NULLIF(SUM(Unit_Price),0) as gm_pct
-                FROM inteleca_virtual_sales_log.dbo.Inteleca_virtual_sales_history
+                FROM Intelebase.dbo.vw_sales_history_legacy
                 WHERE Date_Invoiced >= ?
             """, start)
             r = _rows(cur)[0]
@@ -482,7 +483,7 @@ def get_sales():
                    SUM(Unit_Price) as revenue,
                    SUM(Gross_Margin) as gross_margin,
                    SUM(Gross_Margin)*100.0/NULLIF(SUM(Unit_Price),0) as gm_pct
-            FROM inteleca_virtual_sales_log.dbo.Inteleca_virtual_sales_history
+            FROM Intelebase.dbo.vw_sales_history_legacy
             WHERE Date_Invoiced >= ? AND SO_Rep IS NOT NULL AND SO_Rep != ''
             GROUP BY SO_Rep ORDER BY revenue DESC
         """, mtd_start)
@@ -499,7 +500,7 @@ def get_sales():
                    SUM(Unit_Price) as revenue,
                    SUM(Gross_Margin) as gross_margin,
                    AVG(DATEDIFF(day, CAST(Date_Received AS date), CAST(Date_Invoiced AS date))) as avg_dis
-            FROM inteleca_virtual_sales_log.dbo.Inteleca_virtual_sales_history
+            FROM Intelebase.dbo.vw_sales_history_legacy
             WHERE Date_Invoiced >= ?
             GROUP BY Condition_Code ORDER BY revenue DESC
         """, mtd_start)
@@ -512,7 +513,7 @@ def get_sales():
         # By mfgr MTD
         cur.execute("""
             SELECT TOP 15 Mfgr, SUM(Unit_Price) as revenue, SUM(Gross_Margin) as gross_margin
-            FROM inteleca_virtual_sales_log.dbo.Inteleca_virtual_sales_history
+            FROM Intelebase.dbo.vw_sales_history_legacy
             WHERE Date_Invoiced >= ? AND Mfgr IS NOT NULL AND Mfgr != ''
             GROUP BY Mfgr ORDER BY revenue DESC
         """, mtd_start)
@@ -524,7 +525,7 @@ def get_sales():
         # Pipeline: received vs sold per day (30d)
         cur.execute("""
             SELECT CAST(CAST(Date_Invoiced AS date) AS varchar(10)) as day, COUNT(*) as sold
-            FROM inteleca_virtual_sales_log.dbo.Inteleca_virtual_sales_history
+            FROM Intelebase.dbo.vw_sales_history_legacy
             WHERE Date_Invoiced >= ?
             GROUP BY CAST(CAST(Date_Invoiced AS date) AS varchar(10))
             ORDER BY day
