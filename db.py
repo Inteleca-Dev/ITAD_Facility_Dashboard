@@ -1,7 +1,26 @@
+import os
 import pyodbc
 from datetime import date, timedelta
 
-CONN_STR = "DRIVER={SQL Server};SERVER=intbi-1;Trusted_Connection=yes"
+# INTBI-4 mssql container is the primary SQL server (cutover 2026-07-07).
+# The Linux container does not accept Windows auth, so set ITAD_DB_USER /
+# ITAD_DB_PASSWORD (SQL login) in the environment. Override ITAD_DB_SERVER
+# with intbi-1 to fall back to the legacy server (Windows auth).
+_SERVER = os.environ.get("ITAD_DB_SERVER", "intbi-4")
+_DRIVER = os.environ.get("ITAD_DB_DRIVER", "ODBC Driver 17 for SQL Server")
+_USER = os.environ.get("ITAD_DB_USER")
+_PASSWORD = os.environ.get("ITAD_DB_PASSWORD")
+
+if _USER:
+    CONN_STR = (
+        f"DRIVER={{{_DRIVER}}};SERVER={_SERVER};"
+        f"UID={_USER};PWD={_PASSWORD};TrustServerCertificate=yes"
+    )
+else:
+    CONN_STR = (
+        f"DRIVER={{{_DRIVER}}};SERVER={_SERVER};"
+        f"Trusted_Connection=yes;TrustServerCertificate=yes"
+    )
 
 def get_conn():
     return pyodbc.connect(CONN_STR)
